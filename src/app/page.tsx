@@ -103,7 +103,9 @@ export default function Home() {
               <p className="text-sm text-slate-400">Total messages</p>
               <Inbox className="h-5 w-5 text-slate-500" />
             </div>
+
             <p className="mt-3 text-3xl font-semibold">{messages.length}</p>
+
             <p className="mt-1 text-xs text-slate-500">
               Full triage table below
             </p>
@@ -114,7 +116,9 @@ export default function Home() {
               <p className="text-sm text-red-200">Unique decisions</p>
               <ShieldAlert className="h-5 w-5 text-red-300" />
             </div>
+
             <p className="mt-3 text-3xl font-semibold">{decisions.length}</p>
+
             <p className="mt-1 text-xs text-red-200/70">
               CEO attention required
             </p>
@@ -125,7 +129,9 @@ export default function Home() {
               <p className="text-sm text-amber-200">Delegations</p>
               <UserCheck className="h-5 w-5 text-amber-300" />
             </div>
+
             <p className="mt-3 text-3xl font-semibold">{delegations.length}</p>
+
             <p className="mt-1 text-xs text-amber-200/70">
               Clear owner exists
             </p>
@@ -136,7 +142,9 @@ export default function Home() {
               <p className="text-sm text-slate-400">Ignored / resolved</p>
               <CheckCircle2 className="h-5 w-5 text-emerald-300" />
             </div>
+
             <p className="mt-3 text-3xl font-semibold">{allIgnored.length}</p>
+
             <p className="mt-1 text-xs text-slate-500">
               Removed from CEO queue
             </p>
@@ -159,9 +167,13 @@ export default function Home() {
           <div className="grid gap-6 lg:grid-cols-3">
             <div>
               <h3 className="mb-2 font-semibold">Decisions Needed</h3>
+
               <ul className="space-y-2 text-sm text-slate-700">
                 {decisions.map((item) => (
-                  <li key={item.issue_title} className="rounded-xl bg-red-50 p-3">
+                  <li
+                    key={item.issue_title}
+                    className="rounded-xl bg-red-50 p-3"
+                  >
                     <span className="font-semibold">{item.issue_title}:</span>{" "}
                     {item.reasoning}
                   </li>
@@ -171,6 +183,7 @@ export default function Home() {
 
             <div>
               <h3 className="mb-2 font-semibold">Delegated Actions</h3>
+
               <ul className="space-y-2 text-sm text-slate-700">
                 {delegations.map((item) => (
                   <li
@@ -186,6 +199,7 @@ export default function Home() {
 
             <div>
               <h3 className="mb-2 font-semibold">Risk Flags</h3>
+
               <ul className="space-y-2 text-sm text-slate-700">
                 {flags.map((flag) => (
                   <li key={flag.title} className="rounded-xl bg-slate-100 p-3">
@@ -240,8 +254,9 @@ export default function Home() {
                   <p className="mb-2 text-xs uppercase tracking-wide text-slate-500">
                     Draft Response
                   </p>
+
                   <p className="text-sm leading-6 text-slate-200">
-                    {item.drafted_response}
+                    {item.drafted_response || "No response needed."}
                   </p>
                 </div>
               </article>
@@ -291,8 +306,9 @@ export default function Home() {
                   <p className="mb-2 text-xs uppercase tracking-wide text-slate-500">
                     Handoff Draft
                   </p>
+
                   <p className="text-sm leading-6 text-slate-200">
-                    {item.drafted_response}
+                    {item.drafted_response || "No response needed."}
                   </p>
                 </div>
               </article>
@@ -348,15 +364,16 @@ export default function Home() {
           </p>
 
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1150px] border-collapse text-left text-sm">
+            <table className="w-full min-w-[1500px] border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-slate-800 text-slate-400">
-                  <th className="py-3 pr-4">ID</th>
+                  <th className="py-3 pr-4">Message ID</th>
                   <th className="py-3 pr-4">Issue</th>
                   <th className="py-3 pr-4">Category</th>
                   <th className="py-3 pr-4">Priority</th>
                   <th className="py-3 pr-4">Reason</th>
                   <th className="py-3 pr-4">Owner</th>
+                  <th className="py-3 pr-4">Draft / Handoff</th>
                   <th className="py-3 pr-4">Related</th>
                 </tr>
               </thead>
@@ -401,6 +418,10 @@ export default function Home() {
 
                     <td className="max-w-[220px] py-4 pr-4 text-slate-300">
                       {item.suggested_owner}
+                    </td>
+
+                    <td className="max-w-md py-4 pr-4 text-slate-300">
+                      {item.drafted_response || "No response needed."}
                     </td>
 
                     <td className="py-4 pr-4 text-slate-400">

@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { Message } from "../../../lib/types";
 import { analyzeMessagesWithRules } from "../../../lib/ruleEngine";
+import { analyzeMessagesWithGemini } from "../../../lib/geminiAnalyzer";
+import { mergeGeminiWithRuleGuardrails } from "../../../lib/mergeResults";
 
 function validateMessages(messages: unknown): messages is Message[] {
   return (
@@ -42,12 +44,40 @@ export async function POST(request: Request) {
       );
     }
 
-    const result = analyzeMessagesWithRules(messages);
+    const ruleResult = analyzeMessagesWithRules(messages);
 
-    return NextResponse.json({
-      ...result,
-      mode: "rule_engine_only",
-    });
+    if (!process.env.GEMINI_API_KEY) {
+      return NextResponse.json({
+        ...ruleResult,
+        mode: "rule_engine_only",
+        note: "No Gemini API key found. Returned deterministic rule-engine result.",
+      });
+    }
+
+    try {
+      const geminiResult = await analyzeMessagesWithGemini(messages, ruleResult);
+
+      const finalResult = mergeGeminiWithRuleGuardrails(
+        geminiResult,
+        ruleResult
+      );
+
+      return NextResponse.json({
+        ...finalResult,
+        mode: "gemini_with_rule_guardrails",
+      });
+    } catch (geminiError) {
+      console.error("Gemini analysis failed. Falling back to rule engine:", geminiError);
+
+      return NextResponse.json({
+        ...ruleResult,
+        mode: "rule_engine_only",
+        note:
+          "Gemini failed or returned invalid output. Returned deterministic rule-engine fallback.",
+        gemini_error:
+          geminiError instanceof Error ? geminiError.message : "Unknown Gemini error",
+      });
+    }
   } catch (error) {
     return NextResponse.json(
       {
