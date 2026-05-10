@@ -1,341 +1,260 @@
-# AI Chief of Staff: CEO Morning Triage System
+# AI Chief of Staff
 
-## Overview
+## 1. Project Overview
 
-AI Chief of Staff is a web-based morning triage system designed for a busy CEO receiving fragmented communications across email, Slack, and WhatsApp.
+This project is a web-based morning triage system that helps a CEO review communications across multiple channels such as email, Slack, and WhatsApp.
 
-The system analyses incoming messages, separates noise from meaningful action, identifies which items require CEO attention, drafts responses or handoffs, surfaces risks, and produces a concise daily briefing.
+The system reads incoming messages, classifies them by required action, highlights important risks, generates draft responses or handoffs, and produces a short daily briefing.
 
-The goal of this project is not to build a generic inbox summariser. The goal is to build a decision-focused operating layer that helps the CEO understand:
-
-- What requires their personal decision
-- What can be delegated
-- What can be safely ignored
-- What risks need visibility
-- What changed, superseded, or resolved earlier information
-
-The key product idea is simple:
-
-> The CEO should not read more messages. The CEO should see fewer, better decisions.
+The aim is not to summarise every message. The aim is to reduce the CEO’s communication load into a smaller set of clear decisions, delegations, and risks.
 
 ---
 
-## Problem
+## 2. Problem Framing
 
-A CEO receives multiple communications every morning across different channels. These messages often include a mix of:
+A CEO receives many messages every morning. Some are important, some are operational, some are personal, and some are simply noise.
 
-- Investor requests
-- Internal operational updates
-- Engineering incidents
-- Client delivery concerns
-- Hiring coordination
-- Commercial deal updates
-- People/team issues
-- Personal messages
-- Newsletters and low-value noise
-- Security or phishing risks
+The challenge is that important decisions are often hidden inside fragmented communication across different channels.
 
-A simple message summary is not enough because the CEO does not need every message repeated back to them. They need a system that can identify which issues change what they need to do today.
+A useful system should answer:
 
-This system solves that by classifying every message into one of three categories:
+- Does this require the CEO’s personal attention?
+- Can someone else handle it?
+- Can it be ignored safely?
+- Is there any risk the CEO should know about?
+- Are multiple messages actually part of the same issue?
 
-| Category | Meaning |
-|---|---|
-| Ignore | No CEO involvement needed |
-| Delegate | Action is needed, but another owner should handle it |
-| Decide | CEO must act personally |
+The system therefore classifies messages into three categories:
 
----
 
-## Core Design Philosophy
+| Category | Meaning                                           |
+| -------- | ------------------------------------------------- |
+| Ignore   | No CEO action is needed                           |
+| Delegate | Action is needed, but another owner can handle it |
+| Decide   | The CEO needs to make or confirm a decision       |
 
-Quality of thinking matters more than completeness.
-
-This project is built around CEO attention allocation, not inbox completion.
-
-The system first classifies every message individually for auditability. Then it compresses related messages into issue-level summaries for the CEO briefing. This prevents repeated alerts for the same underlying issue while preserving the full message-level trail.
-
-For example:
-
-- Multiple investor messages are grouped into one Series B due diligence issue
-- Earlier engineering updates are linked to the later checkout/payment failure
-- Northwind deal updates are linked into one commercial decision
-- Resolved Horizon messages are removed from the active CEO decision queue
-- A suspicious login email is treated as a security delegation, not a CEO decision
-
-The operating question behind every classification is:
-
-> Does this message change what the CEO needs to do today?
 
 ---
 
-## Key Features
+## 3. Product Approach
 
-### 1. Message Triage
-
-Every message is classified as one of:
-
-- Ignore
-- Delegate
-- Decide
-
-Each triage item includes:
-
-- Message ID
-- Issue title
-- Category
-- Priority
-- Reason codes
-- Human-readable reasoning
-- Suggested owner
-- Draft response or handoff
-- Related message IDs
-- Confidence score
-
-This ensures every message has a clear explanation and action path.
-
----
-
-### 2. Daily CEO Briefing
-
-The dashboard produces an executive briefing that summarises:
-
-- Main CEO decisions
-- Delegated actions
-- Key risk flags
-- Ignored or resolved items
-
-The briefing is designed to be read quickly without requiring the CEO to inspect every message.
-
----
-
-### 3. Draft Responses and Handoffs
-
-Every message includes a drafted response or handoff.
-
-Examples:
-
-- CEO decision items receive a suggested response or decision note
-- Delegated items receive a handoff draft for the relevant owner
-- Ignored items receive a no-response-needed note for traceability
-
-This directly supports the requirement that every message includes:
-
-- which category it belongs to
-- why it belongs there
-- what response or handoff should happen
-
----
-
-### 4. Risk Flags
-
-The system surfaces business risks such as:
-
-- Live revenue/customer risk
-- Investor risk
-- Security/phishing risk
-- Commercial contract risk
-- People/employee risk
-- Client delivery risk
-
-Flags are separate from triage category.
-
-For example, a phishing email is not a CEO decision, but it is still a high-priority risk flag and should be delegated to IT/security.
-
----
-
-### 5. Issue-Level Deduplication
-
-The backend classifies all messages individually. The dashboard and n8n workflow then deduplicate related items into issue-level briefing cards.
-
-This means the system supports both:
-
-- Full message traceability
-- Clean executive-level briefing
-
-Example:
+The project is built around one core idea:
 
 ```text
-Message-level audit:
-Message 1  → Series B investor due diligence
-Message 10 → Series B investor due diligence
-Message 18 → Series B investor due diligence
-
-CEO briefing:
-One Series B investor due diligence issue
+The CEO should not receive a longer inbox.
+The CEO should receive a shorter decision queue.
 ```
 
-This prevents the CEO from seeing the same issue repeated multiple times while still keeping the full trail available.
+To support this, the system works at two levels:
+
+### Message-level triage
+
+Every message is classified individually. This keeps the output auditable and makes it clear why each message was handled in a certain way.
+
+### Issue-level briefing
+
+Related messages are grouped into broader issues so the daily briefing stays concise. This avoids repeating the same underlying topic multiple times.
+
+This structure keeps both:
+
+- detailed traceability
+- executive-level clarity
 
 ---
 
-### 6. Gemini + Rule Guardrails
+## 4. System Flow
 
-The API route supports a hybrid reasoning mode:
+```mermaid
+flowchart TD
+    A[Input messages] --> B[Normalize message fields]
+    B --> C[Rule-based triage engine]
+    C --> D[Optional Gemini semantic analysis]
+    D --> E[Rule guardrail merge]
+    C --> E
+    E --> F[Structured API output]
+    F --> G[Dashboard]
+    F --> H[n8n workflow demo]
+```
+
+
+
+The rule engine always runs first. Gemini is optional and improves semantic interpretation when a valid API key is available. If Gemini fails or is unavailable, the system falls back to the rule engine.
+
+---
+
+## 5. Classification Logic
+
+The classification is based on business signals rather than fixed message IDs.
+
+The system looks for signals such as:
+
+- urgency
+- explicit decision requests
+- financial or commercial impact
+- customer or operational risk
+- investor or external stakeholder involvement
+- people or approval-related issues
+- security or suspicious-link patterns
+- clear ownership by another function
+- explicit no-action or FYI wording
+- personal or low-value content
+
+This makes the logic more transferable to new messages.
+
+Example logic:
+
+
+| Signal                             | Likely Output        |
+| ---------------------------------- | -------------------- |
+| Live customer or revenue impact    | Decide               |
+| External stakeholder deadline      | Decide               |
+| Approval or sign-off required      | Decide               |
+| Clear owner exists outside the CEO | Delegate             |
+| Suspicious link or security alert  | Delegate + Risk flag |
+| FYI or newsletter-style content    | Ignore               |
+| Personal/non-business message      | Ignore               |
+
+
+---
+
+## 6. Generalisability
+
+The system is designed to avoid hardcoded message-to-output mapping.
+
+Instead of relying only on specific examples from the sample dataset, the rule engine looks for broader business patterns. This allows the same logic to work when the wording changes.
+
+For example, an urgent technical issue may be described in different ways:
 
 ```text
-Rule engine baseline
-  ↓
-Gemini semantic analysis
-  ↓
-Rule-based guardrail merge
-  ↓
-Final triage output
+checkout failure
+payment disruption
+transaction errors
+rollback decision
+live customer impact
 ```
 
-The deterministic rule engine protects critical cases such as:
+The wording may change, but the underlying business signal is similar: there is a live operational risk that may need a decision.
 
-- Suspicious login/phishing messages
-- Live checkout/payment failures
-- Personal/non-business messages
-- Obvious FYI/newsletter noise
-- High-priority operational risks
+The optional Gemini layer improves this further by helping with semantic interpretation, issue grouping, and drafted response quality.
 
-Gemini is used to improve:
-
-- Semantic understanding
-- Issue grouping
-- Reasoning quality
-- Drafted responses
-- Generalisation to unseen wording
-
-If Gemini is unavailable, overloaded, rate-limited, or returns invalid output, the system safely falls back to the deterministic rule engine.
-
-This makes the system more reliable than a pure LLM workflow.
-
----
-
-### 7. n8n Automation Workflow
-
-The project includes a local n8n workflow design that demonstrates how the system can be automated.
-
-The demo workflow follows this pattern:
+The intended design is:
 
 ```text
-Manual Trigger
-  ↓
-Get Sample Messages
-  ↓
-Analyze Messages
-  ↓
-Clean CEO Briefing
-  ↓
-Briefing Output
+Rules handle high-confidence business signals.
+Gemini improves flexibility for unseen wording.
+The merge layer protects critical classifications.
 ```
 
-n8n is not bundled into the Next.js frontend. It runs separately and calls the app’s API endpoint.
-
-In production, the first step could be replaced with integrations such as:
-
-- Gmail
-- Slack
-- WhatsApp Business API
-- Notion
-- CRM tools
-- Webhooks
-- Internal ticketing systems
-
-This demonstrates how the project can move from a local demo to a real operating workflow.
+This is not a full production-grade generalisation layer yet, but the architecture is built so the system can be improved without changing the whole application.
 
 ---
 
-### 8. Automated Testing
+## 7. Key Features
 
-A custom triage test script verifies that the system reasons correctly across the main cases.
+### Dashboard
 
-The tests check that:
+The dashboard includes:
 
-- The sample messages API returns data
-- The dataset contains 20 messages
-- The analysis API returns structured JSON
-- All 20 messages are triaged
-- Every triage item has required fields
-- Every message has a drafted response or handoff
-- Newsletter messages are ignored
-- Personal messages are ignored
-- Suspicious login email is delegated to security
-- Checkout failure is treated as a critical CEO decision
-- Northwind downgrade is treated as a CEO decision
-- Benefits sign-off is treated as a CEO decision
-- VP Engineering shortlist is delegated
-- Marketing FYI is ignored
-- Horizon concern is not escalated after resolution
-- Core decision and risk categories are present
-- Briefing output can be converted into issue-level summaries
+- total messages
+- unique decision issues
+- delegated actions
+- ignored/resolved count
+- daily briefing
+- decision queue
+- delegated action cards
+- risk flags
+- full triage table
 
-The test suite supports both:
+### Full Triage Table
 
-```text
-rule_engine_only
-gemini_with_rule_guardrails
-```
+Every message includes:
 
----
+- message ID
+- issue title
+- category
+- priority
+- reasoning
+- suggested owner
+- draft response or handoff
+- related message IDs
 
-## Tech Stack
+### Draft Responses and Handoffs
 
-| Layer | Tool |
-|---|---|
-| Frontend | Next.js |
-| Language | TypeScript |
-| Styling | Tailwind CSS |
-| UI Icons | lucide-react |
-| Backend API | Next.js API routes |
-| Deterministic Logic | Rule-based reasoning engine |
-| Optional LLM Layer | Gemini API |
-| Automation | n8n |
-| Testing | Node.js script |
-| Dataset | Local messages.json |
+Every message has a draft response or handoff.
+
+This is important because the system should not only classify messages. It should also make the next action easier.
+
+Examples of output types:
+
+- decision note for the CEO
+- handoff message for another owner
+- security escalation note
+- no-response-needed note for ignored items
 
 ---
 
-## Current Implementation Modes
+## 8. Gemini and Rule Guardrails
 
-The system supports two execution modes.
+The system supports two modes.
 
-### 1. Rule Engine Only
+### Rule engine only
 
 ```text
 rule_engine_only
 ```
 
-This mode uses deterministic business rules.
+This mode uses deterministic logic. It is stable, explainable, and works without an external API key.
 
-It is:
-
-- Stable
-- Explainable
-- Fast
-- Usable without an external API key
-- Suitable as a fallback
-
-### 2. Gemini With Rule Guardrails
+### Gemini with rule guardrails
 
 ```text
 gemini_with_rule_guardrails
 ```
 
-This mode runs when a valid Gemini API key is available.
+This mode uses Gemini for semantic analysis and then merges the result with the rule engine output.
 
-The flow is:
+The rule engine protects important cases such as:
+
+- security risks
+- live operational risk
+- personal messages
+- obvious low-value noise
+- high-confidence escalation cases
+
+This avoids relying completely on an LLM for critical decisions.
+
+The hybrid approach is useful because:
 
 ```text
-messages.json
-  ↓
-ruleEngine.ts baseline
-  ↓
-geminiAnalyzer.ts semantic analysis
-  ↓
-mergeResults.ts guardrail merge
-  ↓
-final output
+Rules provide consistency.
+Gemini provides flexibility.
+Guardrails preserve safety.
 ```
 
-The rule engine remains important even when Gemini is active because it protects high-risk cases.
+If Gemini is unavailable, overloaded, or returns invalid output, the API falls back to the rule engine.
 
 ---
 
-## Project Structure
+## 9. Tech Stack
+
+
+| Area              | Tool                        |
+| ----------------- | --------------------------- |
+| Frontend          | Next.js                     |
+| Language          | TypeScript                  |
+| Styling           | Tailwind CSS                |
+| Icons             | lucide-react                |
+| Backend           | Next.js API routes          |
+| Core logic        | Rule-based reasoning engine |
+| Optional AI layer | Gemini API                  |
+| Automation demo   | n8n                         |
+| Testing           | Node.js script              |
+| Data              | Local messages.json         |
+
+
+---
+
+## 10. Project Structure
 
 ```text
 ai-chief-of-staff/
@@ -366,156 +285,65 @@ ai-chief-of-staff/
 
 ---
 
-## Main Files
+## 11. Main Files
 
 ### `src/lib/types.ts`
 
-Defines the input and output contract for the system.
+Defines the core input and output types used across the project.
 
-Important types include:
+Key types include:
 
 - `Message`
-- `TriageCategory`
-- `Priority`
-- `ReasonCode`
 - `TriageItem`
 - `Flag`
 - `DailyBriefing`
 - `AnalysisResult`
 
-This keeps the rule engine, API route, dashboard, n8n workflow, and tests aligned around the same output shape.
-
----
+This keeps the dashboard, API routes, rule engine, Gemini layer, and tests aligned.
 
 ### `src/lib/ruleEngine.ts`
 
-Contains the deterministic reasoning engine.
+Contains the deterministic triage logic.
 
-It uses business signals rather than hardcoded message IDs.
-
-Examples:
-
-| Signal | Output |
-|---|---|
-| Checkout + payment failure + rollback/hotfix | Decide + Critical |
-| Investor + financials + deadline | Decide |
-| Suspicious login + verification link | Delegate + Security flag |
-| Newsletter/unsubscribe | Ignore |
-| Personal/family message | Ignore |
-| Benefits approval + provider deadline | Decide |
-| VP Engineering shortlist/interviews | Delegate |
-| Northwind + contract/legal/ARR change | Decide |
-
-The rule engine gives the system a reliable fallback and makes the decision logic explainable.
-
----
+It identifies business signals and returns structured classifications with reasoning, owner, draft response, and related message IDs.
 
 ### `src/lib/geminiAnalyzer.ts`
 
-Runs Gemini semantic analysis when a Gemini API key is available.
+Runs optional Gemini analysis when an API key is available.
 
-It asks Gemini to return structured triage output and validates that:
-
-- every input message has one triage item
-- every original message ID is preserved
-- the output contains daily briefing, triage items, and flags
-
-If Gemini fails, the API route falls back to the deterministic rule engine.
-
----
+It is used to improve semantic understanding and response quality.
 
 ### `src/lib/mergeResults.ts`
 
-Merges Gemini output with rule-engine guardrails.
+Combines Gemini output with rule-engine guardrails.
 
-The merge layer protects critical rule-based classifications such as:
-
-- Critical checkout/payment risk
-- Security/phishing risk
-- Personal/non-business messages
-
-This prevents the LLM from weakening important safety or operational rules.
-
----
+Critical classifications from the rule engine are protected so the LLM cannot weaken important risk handling.
 
 ### `src/app/api/analyze/route.ts`
 
 Main analysis API.
 
-It accepts:
-
-```json
-{
-  "messages": []
-}
-```
-
-It returns:
-
-- daily briefing
-- triage items
-- flags
-- execution mode
-
-The route supports both rule-only and Gemini-enhanced modes.
-
----
-
-### `src/app/api/sample-messages/route.ts`
-
-Returns the local `messages.json` dataset.
-
-This is useful for:
-
-- local testing
-- n8n workflow demo
-- API validation
-
----
+It accepts a messages array and returns structured triage output.
 
 ### `src/app/page.tsx`
 
-Main dashboard UI.
+Main dashboard page.
 
-The dashboard shows:
-
-- total message count
-- unique decision count
-- delegation count
-- ignored/resolved count
-- daily briefing
-- critical decision queue
-- delegated actions
-- flags panel
-- full triage table with category, reason, owner, draft/handoff, and related message IDs
-
-The dashboard uses deterministic local analysis for stable rendering, while the API supports Gemini-enhanced analysis.
+It displays the daily briefing, decisions, delegations, flags, and full triage table.
 
 ---
 
-## API Routes
+## 12. API Routes
 
-### 1. Sample Messages API
+### Sample Messages API
 
 ```text
 GET /api/sample-messages
 ```
 
-Returns the local messages dataset.
+Returns the local sample dataset.
 
-Example output:
-
-```json
-{
-  "messages": [],
-  "count": 20,
-  "source": "local_messages_json"
-}
-```
-
----
-
-### 2. Analyze API
+### Analyze API
 
 ```text
 POST /api/analyze
@@ -546,43 +374,27 @@ Returns:
 }
 ```
 
-or:
+The mode may also be:
 
-```json
-{
-  "daily_briefing": {
-    "headline": "",
-    "decisions_needed": [],
-    "delegated_actions": [],
-    "flags": [],
-    "resolved_or_ignored": []
-  },
-  "triage_items": [],
-  "flags": [],
-  "mode": "gemini_with_rule_guardrails"
-}
+```text
+gemini_with_rule_guardrails
 ```
+
+if Gemini is enabled and available.
 
 ---
 
-## How to Run Locally
+## 13. How to Run Locally
 
-### 1. Clone the repository
-
-```bash
-git clone <your-repo-url>
-cd ai-chief-of-staff
-```
-
-### 2. Install dependencies
+### Install dependencies
 
 ```bash
 npm install
 ```
 
-### 3. Add environment variables
+### Create environment file
 
-Create a `.env.local` file in the project root.
+Create `.env.local` in the root folder.
 
 For rule-engine-only mode:
 
@@ -591,16 +403,16 @@ GEMINI_API_KEY=
 GEMINI_MODEL=gemini-2.5-flash-lite
 ```
 
-For Gemini-enhanced mode:
+For Gemini mode:
 
 ```env
 GEMINI_API_KEY=your_gemini_api_key_here
 GEMINI_MODEL=gemini-2.5-flash-lite
 ```
 
-Important: `.env.local` should never be committed to GitHub.
+The app works without a Gemini key because the rule engine is the fallback.
 
-### 4. Run the development server
+### Start the app
 
 ```bash
 npm run dev
@@ -614,47 +426,7 @@ http://localhost:3000
 
 ---
 
-## How to Test the API
-
-### Test with empty messages
-
-```bash
-curl -X POST http://localhost:3000/api/analyze \
-  -H "Content-Type: application/json" \
-  -d '{"messages":[]}'
-```
-
-Expected result:
-
-```text
-mode: rule_engine_only
-0 triage items
-```
-
-or, if Gemini is enabled:
-
-```text
-mode: gemini_with_rule_guardrails
-0 triage items
-```
-
-### Test with the real dataset
-
-```bash
-node -e "const messages=require('./src/data/messages.json'); fetch('http://localhost:3000/api/analyze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages})}).then(r=>r.json()).then(j=>{console.log('Mode:',j.mode); console.log('Headline:',j.daily_briefing.headline); console.log('Triage items:',j.triage_items.length); console.log('Flags:',j.flags.length); if(j.gemini_error) console.log('Gemini error:',j.gemini_error);})"
-```
-
-Expected result:
-
-```text
-Triage items: 20
-```
-
-The mode depends on whether Gemini is active and available.
-
----
-
-## Automated Triage Tests
+## 14. Testing
 
 Run:
 
@@ -662,11 +434,15 @@ Run:
 npm run test:triage
 ```
 
-This runs:
+The test script checks that:
 
-```text
-scripts/test-triage.mjs
-```
+- the sample messages API works
+- the analysis API returns structured output
+- all messages are triaged
+- required output fields are present
+- every message has a drafted response or handoff
+- important business risk categories are detected
+- the output can be converted into an issue-level briefing
 
 Expected final output:
 
@@ -674,27 +450,23 @@ Expected final output:
 All triage tests passed.
 ```
 
-The tests check both strict message-level behaviours and higher-level business reasoning.
+To test the API manually with the real dataset:
+
+```bash
+node -e "const messages=require('./src/data/messages.json'); fetch('http://localhost:3000/api/analyze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages})}).then(r=>r.json()).then(j=>{console.log('Mode:',j.mode); console.log('Headline:',j.daily_briefing.headline); console.log('Triage items:',j.triage_items.length); console.log('Flags:',j.flags.length); if(j.gemini_error) console.log('Gemini error:',j.gemini_error);})"
+```
+
+Expected:
+
+```text
+Triage items: 20
+```
 
 ---
 
-## n8n Automation Demo
+## 15. n8n Automation Demo
 
-The project includes a local n8n workflow design.
-
-### Start n8n
-
-```bash
-npx n8n
-```
-
-Open:
-
-```text
-http://localhost:5678
-```
-
-### Workflow
+The n8n workflow demonstrates how the same analysis API could be used in an automated process.
 
 ```text
 Manual Trigger
@@ -708,169 +480,81 @@ Clean CEO Briefing
 Briefing Output
 ```
 
-### Node 1: Manual Trigger
+To run n8n locally:
 
-Used to manually start the demo workflow.
+```bash
+npx n8n
+```
 
-### Node 2: Get Sample Messages
-
-HTTP Request node:
+Open:
 
 ```text
-GET http://localhost:3000/api/sample-messages
+http://localhost:5678
 ```
 
-### Node 3: Analyze Messages
-
-HTTP Request node:
-
-```text
-POST http://localhost:3000/api/analyze
-```
-
-Body:
-
-```json
-{
-  "messages": "{{ messages from previous node }}"
-}
-```
-
-### Node 4: Clean CEO Briefing
-
-Code node that deduplicates repeated message-level results into issue-level briefing output.
-
-### Node 5: Briefing Output
-
-Final cleaned output includes:
-
-- Headline
-- Decision count
-- Delegation count
-- Flag count
-- Messages processed
-- Ignored/resolved count
-- Mode
-
-This demonstrates how the system can move from local JSON to a production workflow where Gmail, Slack, WhatsApp, or webhook integrations feed the same analysis API.
+The current workflow is a local demo. In a production setting, the first step could be replaced by live integrations such as Gmail, Slack, WhatsApp Business API, CRM systems, or internal webhooks.
 
 ---
 
-## Same-Issue Message Handling
+## 16. Assumptions
 
-The system handles related messages in two layers.
+I made the following assumptions while building the MVP:
 
-### 1. Message-Level Auditability
+- The CEO wants a short decision briefing, not a full inbox summary.
+- Every message should still be classified individually for traceability.
+- Draft responses should be suggestions, not automatically sent.
+- Some operational items should be delegated even if they are important.
+- Security-related items should be flagged and routed to the right owner rather than handled directly by the CEO.
+- Live integrations were out of scope for the MVP, so the sample JSON file is used as the input source.
 
-Every original message receives its own triage item.
+---
 
-Example:
+## 17. Limitations
+
+This is an MVP, so there are limitations:
+
+- The input is a local dataset rather than live email, Slack, or WhatsApp data.
+- The dashboard uses local deterministic analysis for stable rendering.
+- The Gemini layer depends on API availability and model reliability.
+- No database is currently used.
+- No authentication layer is included.
+- Draft responses are not sent automatically.
+- The n8n workflow is a local demo rather than a deployed automation.
+- Some grouping still relies on rule-based business signals.
+
+---
+
+## 18. How I Would Improve It
+
+If I continued building this into a production system, I would improve it in this order:
+
+1. Connect live Gmail, Slack, and WhatsApp sources.
+2. Store messages, classifications, and actions in a database.
+3. Add authentication and role-based access.
+4. Add company-specific owner mapping.
+5. Add calendar awareness for scheduling conflicts.
+6. Add approval workflows before drafts are sent.
+7. Add a feedback loop so the CEO can correct classifications.
+8. Improve semantic issue grouping using embeddings or LLM-based clustering.
+9. Track model failures, latency, and fallback rates.
+10. Add configurable escalation thresholds for different organisations.
+
+---
+
+## 19. Summary
+
+The system is designed to turn fragmented morning communications into a smaller set of decisions, delegations, risks, and ignored noise.
+
+The main design choice was to separate:
 
 ```text
-Message 1  → Series B investor due diligence
-Message 10 → Series B investor due diligence
-Message 18 → Series B investor due diligence
+message-level auditability
 ```
 
-This keeps the system auditable and satisfies the requirement to classify every message.
-
-### 2. Issue-Level CEO Briefing
-
-The dashboard and n8n workflow deduplicate related items into a cleaner issue-level briefing.
-
-Example:
+from:
 
 ```text
-Messages 1, 10, 18 → one Series B investor issue
-Messages 2, 9, 16 → one checkout/payment issue
-Messages 12, 19 → one Northwind commercial issue
-Messages 5, 6, 17 → one Horizon project issue
+issue-level executive briefing
 ```
 
-This means the CEO sees one active issue, while the system still preserves the full trail.
-
----
-
-## Example CEO Decisions Detected
-
-The system identifies the main decision issues, including:
-
-1. Checkout/payment failure decision
-2. Series B investor due diligence
-3. Northwind commercial decision
-4. Benefits package approval
-
-It also identifies delegated actions such as:
-
-1. Suspicious security message to IT/security
-2. VP Engineering interview scheduling to People/Ops
-
----
-
-## Why the Hybrid Approach Matters
-
-A pure rule engine is explainable but can be brittle on unseen wording.
-
-A pure LLM workflow is flexible but can be inconsistent on safety-critical decisions.
-
-This project combines both:
-
-```text
-Rules = safety, consistency, fallback
-Gemini = semantic reasoning, generalisation, better drafts
-Merge layer = guardrails
-```
-
-That makes the system more robust for real-world use.
-
----
-
-## Limitations
-
-This is an MVP built for assessment/demo purposes.
-
-Current limitations:
-
-- Uses a local `messages.json` dataset
-- Does not yet connect to live Gmail, Slack, or WhatsApp
-- Drafted responses are generated for review, not delivery
-- n8n is a local workflow demo, not bundled into the web app
-- Gemini availability depends on API access and model availability
-- The dashboard uses deterministic local analysis for stable rendering, while the API supports Gemini-enhanced analysis
-- No persistent database is currently used
-- No authentication layer is currently included
-
----
-
-## Production Roadmap
-
-If moved toward production, the next steps would be:
-
-1. Add authenticated Gmail, Slack, and WhatsApp integrations
-2. Add persistent storage with Supabase/Postgres
-3. Add user authentication and role-based access
-4. Add CEO feedback loop to learn preferences
-5. Add calendar awareness for scheduling conflicts
-6. Add Slack/email delivery for the daily briefing
-7. Add approval workflow before any response is sent
-8. Add audit logging for every classification and action
-9. Add richer semantic issue clustering
-10. Add monitoring for LLM failures, latency, and fallback rates
-11. Add workspace-specific owner mapping
-12. Add escalation thresholds configurable by company
-
----
-
-## Why This Approach
-
-A basic summariser tells the CEO what every message says.
-
-This system asks:
-
-```text
-Does this message change what the CEO needs to do today?
-```
-
-That shift is the core product thinking behind the project.
-
-The final output is not a longer inbox. It is a shorter decision queue backed by a full audit trail.
+This keeps the output useful for the CEO while preserving the reasoning trail behind every classification.
